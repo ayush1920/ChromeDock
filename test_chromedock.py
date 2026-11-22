@@ -14,20 +14,20 @@ except ModuleNotFoundError:
     StdioServerParameters = None  # type: ignore[misc,assignment]
     stdio_client = None  # type: ignore[misc,assignment]
 
-import browser_mcp
-from browser_mcp import AGENT_INSTRUCTIONS, BrowserHandler, detect_agent_identity, public_url
+import chromedock
+from chromedock import AGENT_INSTRUCTIONS, ChromeDockHandler, detect_agent_identity, public_url
 
 
-class BrowserHandlerTests(unittest.IsolatedAsyncioTestCase):
+class ChromeDockHandlerTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         self.temp_dir = tempfile.TemporaryDirectory()
-        self.state_file = Path(self.temp_dir.name) / "mcp_state.json"
+        self.state_file = Path(self.temp_dir.name) / "chromedock_state.json"
 
     def tearDown(self):
         self.temp_dir.cleanup()
 
-    def _connected_handler(self, allow_actions: bool = True) -> BrowserHandler:
-        handler = BrowserHandler(allow_actions=allow_actions, state_file=self.state_file)
+    def _connected_handler(self, allow_actions: bool = True) -> ChromeDockHandler:
+        handler = ChromeDockHandler(allow_actions=allow_actions, state_file=self.state_file)
         handler.browser = MagicMock()
         handler.browser.is_connected.return_value = True
         handler.active_ws_endpoint = "ws://127.0.0.1:9222/devtools/browser/persistent-123"
@@ -37,26 +37,32 @@ class BrowserHandlerTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_deterministic_gate_blocks_tools_when_websocket_not_maintained(self):
         """Tools must reject calls when the agent has not established a persistent WebSocket connection."""
-        handler = BrowserHandler(allow_actions=True, state_file=self.state_file)
-        with patch("browser_mcp.handler", handler):
+        handler = ChromeDockHandler(allow_actions=True, state_file=self.state_file)
+        with patch("chromedock.handler", handler):
             for tool_call in [
-                lambda: browser_mcp.list_tabs(),
-                lambda: browser_mcp.select_tab("target-1"),
-                lambda: browser_mcp.inspect_page("target-1"),
-                lambda: browser_mcp.get_console_logs("target-1"),
-                lambda: browser_mcp.get_network_requests("target-1"),
-                lambda: browser_mcp.modify_dom("target-1", "#app", "set_text", "hi"),
-                lambda: browser_mcp.click("target-1", "button"),
-                lambda: browser_mcp.cdp_send("target-1", "DOM.getDocument"),
+                lambda: chromedock.list_tabs(),
+                lambda: chromedock.select_tab("target-1"),
+                lambda: chromedock.inspect_page("target-1"),
+                lambda: chromedock.get_console_logs("target-1"),
+                lambda: chromedock.get_network_requests("target-1"),
+                lambda: chromedock.modify_dom("target-1", "#app", "set_text", "hi"),
+                lambda: chromedock.click("target-1", "button"),
+                lambda: chromedock.cdp_send("target-1", "DOM.getDocument"),
             ]:
                 with self.assertRaisesRegex(
                     RuntimeError,
-                    "trying to connect to MCP .* without maintaining a persistent WebSocket connection",
+                    "trying to connect to ChromeDock MCP .* without maintaining a persistent WebSocket connection",
                 ):
                     await tool_call()
 
     async def test_agent_identification_and_live_uptime_tracking(self):
+        with patch.dict(os.environ, {"CHROMEDOCK_AGENT_ID": "env-dock-agent"}, clear=False):
+            env_ident = detect_agent_identity()
+            self.assertEqual(env_ident["agent_id"], "env-dock-agent")
+            self.assertEqual(env_ident["detection_source"], "env:CHROMEDOCK_AGENT_ID")
+
         with patch.dict(os.environ, {"CLAUDE_CODE": "1"}, clear=False):
+            os.environ.pop("CHROMEDOCK_AGENT_ID", None)
             ident = detect_agent_identity()
             self.assertEqual(ident["agent_id"], "claude-code")
 
@@ -71,9 +77,9 @@ class BrowserHandlerTests(unittest.IsolatedAsyncioTestCase):
         driver.stop = AsyncMock()
         factory = MagicMock()
         factory.start = AsyncMock(return_value=driver)
-        handler = BrowserHandler(state_file=self.state_file)
+        handler = ChromeDockHandler(state_file=self.state_file)
         ws_url = "ws://127.0.0.1:9222/devtools/browser/persistent-123"
-        with patch("browser_mcp.async_playwright", return_value=factory), patch.object(
+        with patch("chromedock.async_playwright", return_value=factory), patch.object(
             handler, "websocket_endpoint", return_value=ws_url
         ):
             first = await handler.connect(prefer_websocket=True, agent_id="claude-code-session-1")
@@ -102,9 +108,9 @@ class BrowserHandlerTests(unittest.IsolatedAsyncioTestCase):
         factory.start = AsyncMock(return_value=driver)
         ws_url = "ws://127.0.0.1:9222/devtools/browser/persistent-123"
 
-        with patch("browser_mcp.async_playwright", return_value=factory):
-            for i in range(3):
-                h = BrowserHandler(state_file=self.state_file)
+        with patch("chromedock.async_playwright", return_value=factory):
+            for _ in range(3):
+                h = ChromeDockHandler(state_file=self.state_file)
                 with patch.object(h, "websocket_endpoint", return_value=ws_url):
                     res = await h.connect(prefer_websocket=True, agent_id="ephemeral-agent")
                 await h.disconnect()
@@ -120,8 +126,8 @@ class BrowserHandlerTests(unittest.IsolatedAsyncioTestCase):
         driver.stop = AsyncMock()
         factory = MagicMock()
         factory.start = AsyncMock(return_value=driver)
-        handler = BrowserHandler(state_file=self.state_file)
-        with patch("browser_mcp.async_playwright", return_value=factory), patch.object(
+        handler = ChromeDockHandler(state_file=self.state_file)
+        with patch("chromedock.async_playwright", return_value=factory), patch.object(
             handler, "websocket_endpoint", return_value=None
         ):
             first = await handler.connect()
@@ -147,9 +153,9 @@ class BrowserHandlerTests(unittest.IsolatedAsyncioTestCase):
         driver.stop = AsyncMock()
         factory = MagicMock()
         factory.start = AsyncMock(return_value=driver)
-        handler = BrowserHandler(devtools_active_port="DevToolsActivePort", state_file=self.state_file)
-        with patch("browser_mcp.async_playwright", return_value=factory), patch(
-            "browser_mcp.Path.read_text", return_value="9222\n/devtools/browser/test-browser\n"
+        handler = ChromeDockHandler(devtools_active_port="DevToolsActivePort", state_file=self.state_file)
+        with patch("chromedock.async_playwright", return_value=factory), patch(
+            "chromedock.Path.read_text", return_value="9222\n/devtools/browser/test-browser\n"
         ):
             self.assertTrue((await handler.connect())["connected"])
         self.assertEqual(driver.chromium.connect_over_cdp.await_count, 2)
@@ -159,9 +165,9 @@ class BrowserHandlerTests(unittest.IsolatedAsyncioTestCase):
         await handler.disconnect()
 
     def test_active_port_never_changes_configured_port_or_host(self):
-        handler = BrowserHandler(devtools_active_port="DevToolsActivePort", state_file=self.state_file)
+        handler = ChromeDockHandler(devtools_active_port="DevToolsActivePort", state_file=self.state_file)
         for contents in ["9333\n/devtools/browser/test", "9222\nws://remote.example/test", "bad"]:
-            with patch("browser_mcp.Path.read_text", return_value=contents):
+            with patch("chromedock.Path.read_text", return_value=contents):
                 self.assertIsNone(handler.websocket_endpoint())
 
     async def test_failed_connection_cleans_up(self):
@@ -170,8 +176,8 @@ class BrowserHandlerTests(unittest.IsolatedAsyncioTestCase):
         driver.stop = AsyncMock()
         factory = MagicMock()
         factory.start = AsyncMock(return_value=driver)
-        handler = BrowserHandler(state_file=self.state_file)
-        with patch("browser_mcp.async_playwright", return_value=factory), patch.object(
+        handler = ChromeDockHandler(state_file=self.state_file)
+        with patch("chromedock.async_playwright", return_value=factory), patch.object(
             handler, "websocket_endpoint", return_value=None
         ):
             with self.assertRaisesRegex(RuntimeError, "Cannot attach"):
@@ -208,15 +214,15 @@ class BrowserHandlerTests(unittest.IsolatedAsyncioTestCase):
     async def test_disconnect_browser_rejects_premature_close_and_keeps_websocket_alive(self):
         handler = self._connected_handler()
         handler.disconnect = AsyncMock(return_value={"connected": False})
-        with patch("browser_mcp.handler", handler):
-            kept = await browser_mcp.disconnect_browser(force=False)
+        with patch("chromedock.handler", handler):
+            kept = await chromedock.disconnect_browser(force=False)
             self.assertTrue(kept["connected"])
             self.assertTrue(kept["kept_alive"])
             self.assertTrue(kept["rejected_disconnect"])
             self.assertIn("instead of maintaining a persistent WebSocket connection", kept["error"])
             handler.disconnect.assert_not_awaited()
 
-            forced = await browser_mcp.disconnect_browser(force=True)
+            forced = await chromedock.disconnect_browser(force=True)
             self.assertFalse(forced["connected"])
             handler.disconnect.assert_awaited_once()
 
@@ -229,16 +235,16 @@ class BrowserHandlerTests(unittest.IsolatedAsyncioTestCase):
         telemetry.record_network_request("req-1", "POST", "https://api.example.com/v1/items?secret=1", "fetch")
         telemetry.record_ws_frame("received", "ws://127.0.0.1:9222/realtime", '{"type":"ping"}')
 
-        with patch("browser_mcp.handler", handler):
-            logs = await browser_mcp.get_console_logs("target-1", level="error")
+        with patch("chromedock.handler", handler):
+            logs = await chromedock.get_console_logs("target-1", level="error")
             self.assertEqual(logs["count"], 1)
             self.assertIn("ReferenceError", logs["logs"][0]["text"])
 
-            reqs = await browser_mcp.get_network_requests("target-1", resource_type="fetch")
+            reqs = await chromedock.get_network_requests("target-1", resource_type="fetch")
             self.assertEqual(reqs["count"], 1)
             self.assertEqual(reqs["requests"][0]["url"], "https://api.example.com/v1/items")
 
-            frames = await browser_mcp.get_websocket_frames("target-1")
+            frames = await chromedock.get_websocket_frames("target-1")
             self.assertEqual(frames["count"], 1)
             self.assertEqual(frames["frames"][0]["direction"], "received")
             self.assertEqual(handler.tool_calls_count, 3)
@@ -252,24 +258,24 @@ class BrowserHandlerTests(unittest.IsolatedAsyncioTestCase):
         cdp.send = AsyncMock(return_value={"root": {"nodeId": 1}})
         handler.cdp_session = AsyncMock(return_value=cdp)
 
-        with patch("browser_mcp.handler", handler):
-            dom_res = await browser_mcp.modify_dom("target-1", "#banner", "set_text", value="Updated")
+        with patch("chromedock.handler", handler):
+            dom_res = await chromedock.modify_dom("target-1", "#banner", "set_text", value="Updated")
             self.assertTrue(dom_res["found"])
-            cdp_res = await browser_mcp.cdp_send("target-1", "DOM.getDocument", {"depth": 1})
+            cdp_res = await chromedock.cdp_send("target-1", "DOM.getDocument", {"depth": 1})
             self.assertEqual(cdp_res["result"]["root"]["nodeId"], 1)
 
     async def test_actions_disabled_before_browser_access(self):
         handler = self._connected_handler(allow_actions=False)
         handler.page = AsyncMock()
-        with patch("browser_mcp.handler", handler):
+        with patch("chromedock.handler", handler):
             for action, arguments in [
-                (browser_mcp.navigate, ("target", "https://example.com")),
-                (browser_mcp.click, ("target", "button")),
-                (browser_mcp.fill, ("target", "input", "text")),
-                (browser_mcp.select_option, ("target", "select", "value")),
-                (browser_mcp.press_key, ("target", "button", "Enter")),
-                (browser_mcp.modify_dom, ("target", "#el", "set_text", "hi")),
-                (browser_mcp.evaluate_js, ("target", "() => 1")),
+                (chromedock.navigate, ("target", "https://example.com")),
+                (chromedock.click, ("target", "button")),
+                (chromedock.fill, ("target", "input", "text")),
+                (chromedock.select_option, ("target", "select", "value")),
+                (chromedock.press_key, ("target", "button", "Enter")),
+                (chromedock.modify_dom, ("target", "#el", "set_text", "hi")),
+                (chromedock.evaluate_js, ("target", "() => 1")),
             ]:
                 with self.assertRaises(PermissionError):
                     await action(*arguments)
@@ -283,28 +289,30 @@ class BrowserHandlerTests(unittest.IsolatedAsyncioTestCase):
         locator.fill = AsyncMock()
         page.locator.return_value = locator
         handler.page = AsyncMock(return_value=page)
-        with patch("browser_mcp.handler", handler):
+        with patch("chromedock.handler", handler):
             with self.assertRaisesRegex(ValueError, "passwords directly"):
-                await browser_mcp.fill("target", "input", "secret")
+                await chromedock.fill("target", "input", "secret")
         locator.fill.assert_not_awaited()
 
     async def test_invalid_navigation_blocked(self):
         handler = self._connected_handler(allow_actions=True)
         handler.page = AsyncMock()
-        with patch("browser_mcp.handler", handler):
+        with patch("chromedock.handler", handler):
             for url in ["javascript:alert(1)", "file:///etc/passwd", "https://user:secret@example.com"]:
                 with self.assertRaises(ValueError):
-                    await browser_mcp.navigate("target", url)
+                    await chromedock.navigate("target", url)
         handler.page.assert_not_awaited()
 
     async def test_inspection_bounds(self):
         with self.assertRaises(ValueError):
-            await browser_mcp.inspect_page("target", max_chars=50001)
+            await chromedock.inspect_page("target", max_chars=50001)
 
     async def test_tool_registration_and_agent_instructions(self):
-        self.assertIn("MANDATORY PERSISTENT WEBSOCKET CONNECTION", AGENT_INSTRUCTIONS)
+        self.assertEqual(chromedock.mcp.name, "ChromeDock")
+        self.assertEqual(ChromeDockHandler(port=9222).state_file.name, "chromedock_9222.json")
+        self.assertIn("CRITICAL CHROMEDOCK AGENT PROTOCOL", AGENT_INSTRUCTIONS)
         self.assertIn("YOU CANNOT SKIP THE WEBSOCKET HANDSHAKE", AGENT_INSTRUCTIONS)
-        tools = await browser_mcp.mcp.list_tools()
+        tools = await chromedock.mcp.list_tools()
         tool_names = {tool.name for tool in tools}
         expected_core = {
             "connect_browser", "connect_websocket", "connection_status", "disconnect_browser",
@@ -325,14 +333,14 @@ class BrowserHandlerTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(public_url("https://user:secret@example.com/a?code=123#token"), "https://example.com/a")
 
 
-@unittest.skipUnless(os.environ.get("BROWSER_MCP_LIVE_TEST") == "1", "Requires existing Chrome on 9222")
+@unittest.skipUnless(os.environ.get("CHROMEDOCK_LIVE_TEST") == "1", "Requires existing Chrome on 9222")
 class LiveMCPTests(unittest.IsolatedAsyncioTestCase):
     async def test_stdio_connection_tabs_and_disconnect_preserves_chrome(self):
         parameters = StdioServerParameters(
             command=sys.executable,
-            args=["-m", "browser_mcp"],
+            args=["-m", "chromedock"],
             cwd=str(Path(__file__).parent),
-            env={**os.environ, "BROWSER_MCP_CDP_PORT": "9222", "BROWSER_MCP_ALLOW_ACTIONS": "1"},
+            env={**os.environ, "CHROMEDOCK_CDP_PORT": "9222", "CHROMEDOCK_ALLOW_ACTIONS": "1"},
         )
         async with stdio_client(parameters) as (reader, writer):
             async with ClientSession(reader, writer) as client:

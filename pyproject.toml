@@ -3,12 +3,12 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "existing-chrome-mcp"
+name = "chromedock"
 version = "0.2.0"
-description = "Pure Python MCP server for an existing Chrome browser over a persistent WebSocket CDP connection with full Playwright tools"
+description = "ChromeDock — Dock into an existing Chrome instance. Pure Python MCP server over a persistent WebSocket CDP connection with 37 Playwright & DevTools tools."
 readme = "README.md"
 requires-python = ">=3.11"
-keywords = ["mcp", "model-context-protocol", "chrome", "cdp", "websocket", "playwright", "browser-automation"]
+keywords = ["chromedock", "mcp", "model-context-protocol", "chrome", "cdp", "websocket", "playwright", "browser-automation"]
 classifiers = [
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3 :: Only",
@@ -18,11 +18,11 @@ classifiers = [
 dependencies = ["mcp>=1.26,<2", "playwright>=1.58,<2"]
 
 [project.urls]
-Repository = "https://github.com/ayush1920/chrome-persistent-mcp"
-Issues = "https://github.com/ayush1920/chrome-persistent-mcp/issues"
+Repository = "https://github.com/ayush1920/ChromeDock"
+Issues = "https://github.com/ayush1920/ChromeDock/issues"
 
 [project.scripts]
-existing-chrome-mcp = "browser_mcp:main"
+chromedock = "chromedock:main"
 
 [tool.setuptools]
-py-modules = ["browser_mcp"]
+py-modules = ["chromedock"]

@@ -79,22 +79,22 @@ except ModuleNotFoundError:  # Fallback shim for isolated test environments with
 
 
 AGENT_INSTRUCTIONS = (
-    "CRITICAL AGENT PROTOCOL — MANDATORY PERSISTENT WEBSOCKET CONNECTION:\n"
-    "1. YOU CANNOT SKIP THE WEBSOCKET HANDSHAKE: Every browser tool in this MCP server deterministically "
+    "CRITICAL CHROMEDOCK AGENT PROTOCOL — MANDATORY PERSISTENT WEBSOCKET CONNECTION:\n"
+    "1. YOU CANNOT SKIP THE WEBSOCKET HANDSHAKE: Every browser tool in ChromeDock deterministically "
     "rejects calls if you have not established a persistent WebSocket session first. You MUST call "
     "`connect_websocket(agent_id='<your-agent-name>')` (or `connect_browser(prefer_websocket=True, agent_id='<your-agent-name>')`) "
     "ONCE at the start of your session before calling `list_tabs` or any other tool.\n"
     "2. DO NOT PROBE PORT 9222 FROM THE TERMINAL/SHELL: NEVER run `curl http://127.0.0.1:9222`, "
     "`python -c ...`, `npx playwright`, or any shell command against port 9222 or `DevToolsActivePort`. "
     "Every external connection attempt triggers a manual 'Allow debugging' popup in the user's Chrome window!\n"
-    "3. MAINTAIN THE LIVE PERSISTENT WEBSOCKET: This MCP server tracks your `agent_id`, connection uptime "
+    "3. MAINTAIN THE LIVE PERSISTENT WEBSOCKET: ChromeDock tracks your `agent_id`, connection uptime "
     "(`uptime_seconds`, `uptime_human`), `tool_calls_count`, and reconnect churn. If you try to open new connections "
-    "repeatedly or call tools without maintaining a persistent connection, the server will reject the call with a "
+    "repeatedly or call tools without maintaining a persistent connection, ChromeDock will reject the call with a "
     "persistent-connection violation error.\n"
     "4. NEVER CALL `disconnect_browser` BETWEEN TASKS: Keep the persistent WebSocket open at all times so the user "
     "only approves the Chrome connection ONCE. Calling `disconnect_browser` without `force=True` is blocked.\n"
     "5. WORKFLOW FOR EXISTING CHROME WINDOW:\n"
-    "   - Step 1: Call `connect_websocket(agent_id='...')` ONCE to establish and lock the persistent `ws://` session.\n"
+    "   - Step 1: Call `connect_websocket(agent_id='...')` ONCE to dock into Chrome over a persistent `ws://` session.\n"
     "   - Step 2: Call `list_tabs()` and `select_tab(tab_id)` over that live WebSocket.\n"
     "   - Step 3: Use all 37 Playwright & DevTools tools (`get_console_logs`, `get_network_requests`, "
     "`get_network_response_body`, `get_websocket_frames`, `inspect_page`, `accessibility_snapshot`, "
@@ -133,9 +133,9 @@ def detect_agent_identity(explicit_agent_id: str | None = None) -> dict[str, Any
     if explicit_agent_id and explicit_agent_id.strip():
         name = explicit_agent_id.strip()
         source = "explicit_argument"
-    elif os.environ.get("BROWSER_MCP_AGENT_ID"):
-        name = os.environ["BROWSER_MCP_AGENT_ID"].strip()
-        source = "env:BROWSER_MCP_AGENT_ID"
+    elif os.environ.get("CHROMEDOCK_AGENT_ID"):
+        name = os.environ["CHROMEDOCK_AGENT_ID"].strip()
+        source = "env:CHROMEDOCK_AGENT_ID"
     elif os.environ.get("MCP_CLIENT_NAME"):
         name = os.environ["MCP_CLIENT_NAME"].strip()
         source = "env:MCP_CLIENT_NAME"
@@ -227,7 +227,7 @@ class TabTelemetry:
         })
 
 
-class BrowserHandler:
+class ChromeDockHandler:
     def __init__(
         self,
         port: int = 9222,
@@ -244,7 +244,7 @@ class BrowserHandler:
         self.devtools_active_port = devtools_active_port
         self.keep_websocket_alive = keep_websocket_alive
         self.state_file = state_file or (
-            Path(tempfile.gettempdir()) / f"chrome_persistent_mcp_{port}.json"
+            Path(tempfile.gettempdir()) / f"chromedock_{port}.json"
         )
         self.playwright: Playwright | None = None
         self.browser: Browser | None = None
@@ -337,7 +337,7 @@ class BrowserHandler:
         if not (self.browser and self.browser.is_connected()):
             agent_id = self.agent_info.get("agent_id", "unknown-agent")
             raise RuntimeError(
-                f"You are trying to connect to MCP (calling `{tool_name or 'tool'}`) without maintaining a "
+                f"You are trying to connect to ChromeDock MCP (calling `{tool_name or 'tool'}`) without maintaining a "
                 f"persistent WebSocket connection (detected agent: '{agent_id}', live_connection_uptime: 0.0s). "
                 "You MUST NOT skip the WebSocket handshake or make stateless single-call probes. "
                 "Call `connect_websocket(agent_id='<your-agent-name>')` or "
@@ -375,8 +375,8 @@ class BrowserHandler:
             return self.active_ws_endpoint
         if self.devtools_active_port:
             paths = [Path(self.devtools_active_port)]
-        elif os.environ.get("BROWSER_MCP_USER_DATA_DIR"):
-            paths = [Path(os.environ["BROWSER_MCP_USER_DATA_DIR"]) / "DevToolsActivePort"]
+        elif os.environ.get("CHROMEDOCK_USER_DATA_DIR"):
+            paths = [Path(os.environ["CHROMEDOCK_USER_DATA_DIR"]) / "DevToolsActivePort"]
         elif os.environ.get("LOCALAPPDATA"):
             paths = [Path(os.environ["LOCALAPPDATA"]) / "Google/Chrome/User Data/DevToolsActivePort"]
         else:
@@ -481,7 +481,7 @@ class BrowserHandler:
                 raise RuntimeError(
                     f"Cannot attach to Chrome at {self.endpoint}. Enable remote debugging, "
                     "approve its connection prompt ONCE if shown, or set "
-                    "BROWSER_MCP_DEVTOOLS_ACTIVE_PORT to your profile's DevToolsActivePort file."
+                    "CHROMEDOCK_DEVTOOLS_ACTIVE_PORT to your profile's DevToolsActivePort file."
                 ) from None
 
     def status(self) -> dict[str, Any]:
@@ -744,14 +744,14 @@ class BrowserHandler:
 
     def require_actions(self) -> None:
         if not self.allow_actions:
-            raise PermissionError("Actions disabled. Set BROWSER_MCP_ALLOW_ACTIONS=1 and restart MCP.")
+            raise PermissionError("Actions disabled. Set CHROMEDOCK_ALLOW_ACTIONS=1 and restart ChromeDock.")
 
 
-handler = BrowserHandler(
-    port=int(os.environ.get("BROWSER_MCP_CDP_PORT", "9222")),
-    allow_actions=os.environ.get("BROWSER_MCP_ALLOW_ACTIONS", "1") != "0",
-    devtools_active_port=os.environ.get("BROWSER_MCP_DEVTOOLS_ACTIVE_PORT"),
-    keep_websocket_alive=os.environ.get("BROWSER_MCP_KEEP_WEBSOCKET_ALIVE", "1") != "0",
+handler = ChromeDockHandler(
+    port=int(os.environ.get("CHROMEDOCK_CDP_PORT", "9222")),
+    allow_actions=os.environ.get("CHROMEDOCK_ALLOW_ACTIONS", "1") != "0",
+    devtools_active_port=os.environ.get("CHROMEDOCK_DEVTOOLS_ACTIVE_PORT"),
+    keep_websocket_alive=os.environ.get("CHROMEDOCK_KEEP_WEBSOCKET_ALIVE", "1") != "0",
 )
 
 
@@ -764,7 +764,7 @@ async def lifespan(server: FastMCP) -> AsyncIterator[None]:
 
 
 mcp = FastMCP(
-    "Existing Chrome Persistent WebSocket & Playwright MCP",
+    "ChromeDock",
     instructions=AGENT_INSTRUCTIONS,
     lifespan=lifespan,
 )
@@ -804,7 +804,7 @@ async def disconnect_browser(force: bool = False) -> dict[str, Any]:
                 "kept_alive": True,
                 "rejected_disconnect": True,
                 "error": (
-                    f"You are trying to close the MCP connection instead of maintaining a persistent WebSocket "
+                    f"You are trying to close the ChromeDock MCP connection instead of maintaining a persistent WebSocket "
                     f"connection (agent='{agent_name}', live for {format_duration(uptime)}). "
                     "Disconnecting forces the user to re-approve Chrome on the next tool call. "
                     "Keep this persistent WebSocket connection alive."

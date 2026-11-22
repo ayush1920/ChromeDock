@@ -1,0 +1,127 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 320" width="1200" height="320" role="img" aria-label="ChromeDock — Dock into an existing Chrome instance.">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#070B14" />
+      <stop offset="50%" stop-color="#0D1526" />
+      <stop offset="100%" stop-color="#09111F" />
+    </linearGradient>
+
+    <radialGradient id="glowLeft" cx="20%" cy="48%" r="36%">
+      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.24" />
+      <stop offset="55%" stop-color="#2563EB" stop-opacity="0.08" />
+      <stop offset="100%" stop-color="#070B14" stop-opacity="0" />
+    </radialGradient>
+
+    <radialGradient id="glowRight" cx="85%" cy="22%" r="34%">
+      <stop offset="0%" stop-color="#34D399" stop-opacity="0.14" />
+      <stop offset="100%" stop-color="#070B14" stop-opacity="0" />
+    </radialGradient>
+
+    <linearGradient id="dockGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#38BDF8" />
+      <stop offset="50%" stop-color="#60A5FA" />
+      <stop offset="100%" stop-color="#34D399" />
+    </linearGradient>
+
+    <linearGradient id="borderGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.45" />
+      <stop offset="50%" stop-color="#334155" stop-opacity="0.4" />
+      <stop offset="100%" stop-color="#34D399" stop-opacity="0.35" />
+    </linearGradient>
+
+    <linearGradient id="baseGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#1E293B" />
+      <stop offset="50%" stop-color="#334155" />
+      <stop offset="100%" stop-color="#1E293B" />
+    </linearGradient>
+
+    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M 32 0 L 0 0 0 32" fill="none" stroke="#94A3B8" stroke-opacity="0.06" stroke-width="1" />
+    </pattern>
+
+    <filter id="softGlow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="5" result="blur" />
+      <feMerge>
+        <feMergeNode in="blur" />
+        <feMergeNode in="SourceGraphic" />
+      </feMerge>
+    </filter>
+  </defs>
+
+  <!-- Outer card -->
+  <rect x="2" y="2" width="1196" height="316" rx="22" fill="url(#bg)" stroke="url(#borderGrad)" stroke-width="2" />
+  <rect x="2" y="2" width="1196" height="316" rx="22" fill="url(#grid)" />
+  <rect x="2" y="2" width="1196" height="316" rx="22" fill="url(#glowLeft)" />
+  <rect x="2" y="2" width="1196" height="316" rx="22" fill="url(#glowRight)" />
+
+  <!-- Subtle decorative signal lines on right -->
+  <g opacity="0.22" stroke-linecap="round" fill="none">
+    <path d="M 880 58 H 1040 L 1068 86 H 1148" stroke="#38BDF8" stroke-width="1.5" />
+    <path d="M 930 78 H 1028 L 1052 102 H 1148" stroke="#34D399" stroke-width="1.2" />
+    <circle cx="880" cy="58" r="3" fill="#38BDF8" />
+    <circle cx="930" cy="78" r="2.5" fill="#34D399" />
+  </g>
+
+  <!-- Left Icon Container -->
+  <g transform="translate(86, 56)">
+    <!-- Soft glass tile -->
+    <rect x="0" y="0" width="208" height="208" rx="34" fill="#0F172A" fill-opacity="0.88" stroke="#1E293B" stroke-width="2" />
+    <rect x="1" y="1" width="206" height="206" rx="33" fill="none" stroke="#38BDF8" stroke-opacity="0.16" stroke-width="1" />
+
+    <!-- Stylized Chrome Ring -->
+    <g transform="translate(104, 88)">
+      <!-- Top coral arc -->
+      <path d="M -46 -26 A 53 53 0 0 1 46 -26" fill="none" stroke="#FB7185" stroke-width="11" stroke-linecap="round" />
+      <!-- Bottom-right amber arc -->
+      <path d="M 52 -11 A 53 53 0 0 1 7 52" fill="none" stroke="#FBBF24" stroke-width="11" stroke-linecap="round" />
+      <!-- Bottom-left emerald arc -->
+      <path d="M -7 52 A 53 53 0 0 1 -52 -11" fill="none" stroke="#34D399" stroke-width="11" stroke-linecap="round" />
+
+      <!-- Inner core -->
+      <circle cx="0" cy="0" r="25" fill="#0B1220" stroke="#38BDF8" stroke-width="4" filter="url(#softGlow)" />
+      <circle cx="0" cy="0" r="13" fill="url(#dockGrad)" />
+    </g>
+
+    <!-- Docking Connector Stem -->
+    <path d="M 104 142 V 166" stroke="url(#dockGrad)" stroke-width="5" stroke-linecap="round" filter="url(#softGlow)" />
+    <circle cx="104" cy="144" r="4.5" fill="#E0F2FE" />
+
+    <!-- Dock Base Bar -->
+    <rect x="38" y="164" width="132" height="22" rx="11" fill="url(#baseGrad)" stroke="#475569" stroke-width="1.5" />
+    <rect x="52" y="172" width="66" height="6" rx="3" fill="url(#dockGrad)" />
+    <circle cx="136" cy="175" r="3.5" fill="#34D399" />
+    <circle cx="150" cy="175" r="3.5" fill="#38BDF8" opacity="0.65" />
+  </g>
+
+  <!-- Live Status Eyebrow Pill -->
+  <g transform="translate(340, 66)">
+    <rect x="0" y="0" width="272" height="30" rx="15" fill="#0F172A" stroke="#1E3A5F" stroke-width="1.2" />
+    <circle cx="18" cy="15" r="4.5" fill="#34D399" filter="url(#softGlow)" />
+    <text x="32" y="19.5" fill="#93C5FD" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="600" letter-spacing="0.4">ws://127.0.0.1:9222 • PERSISTENT</text>
+  </g>
+
+  <!-- Main Wordmark -->
+  <text x="338" y="164" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="68" font-weight="800" letter-spacing="-1.5">
+    <tspan fill="#F8FAFC">Chrome</tspan><tspan fill="url(#dockGrad)">Dock</tspan>
+  </text>
+
+  <!-- Tagline -->
+  <text x="342" y="204" fill="#CBD5E1" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="22" font-weight="400" letter-spacing="0.1">
+    Dock into an existing Chrome instance.
+  </text>
+
+  <!-- Feature Pills Row -->
+  <g transform="translate(340, 232)" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="600">
+    <!-- Pill 1 -->
+    <rect x="0" y="0" width="210" height="34" rx="10" fill="#111C33" stroke="#1E3A5F" stroke-width="1.2" />
+    <text x="16" y="21.5" fill="#38BDF8">1 Persistent WebSocket</text>
+
+    <!-- Pill 2 -->
+    <rect x="224" y="0" width="248" height="34" rx="10" fill="#111C33" stroke="#1E3A5F" stroke-width="1.2" />
+    <text x="240" y="21.5" fill="#34D399">37 Playwright &amp; DevTools Tools</text>
+
+    <!-- Pill 3 -->
+    <rect x="486" y="0" width="218" height="34" rx="10" fill="#111C33" stroke="#1E3A5F" stroke-width="1.2" />
+    <text x="502" y="21.5" fill="#FBBF24">Pure Python · Zero Node.js</text>
+  </g>
+</svg>
