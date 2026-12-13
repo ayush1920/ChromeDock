@@ -43,6 +43,7 @@ class ChromeDockHandlerTests(unittest.IsolatedAsyncioTestCase):
                 lambda: chromedock.list_tabs(),
                 lambda: chromedock.select_tab("target-1"),
                 lambda: chromedock.inspect_page("target-1"),
+                lambda: chromedock.page_context("target-1"),
                 lambda: chromedock.get_console_logs("target-1"),
                 lambda: chromedock.get_network_requests("target-1"),
                 lambda: chromedock.modify_dom("target-1", "#app", "set_text", "hi"),
@@ -316,7 +317,7 @@ class ChromeDockHandlerTests(unittest.IsolatedAsyncioTestCase):
         tool_names = {tool.name for tool in tools}
         expected_core = {
             "connect_browser", "connect_websocket", "connection_status", "disconnect_browser",
-            "list_tabs", "select_tab", "manage_tabs", "inspect_page", "accessibility_snapshot",
+            "list_tabs", "select_tab", "manage_tabs", "page_context", "inspect_page", "accessibility_snapshot",
             "screenshot", "get_console_logs", "clear_console_logs", "get_network_requests",
             "get_network_response_body", "clear_network_requests", "get_websocket_frames",
             "route_network", "query_selector_all", "modify_dom", "get_computed_styles",
@@ -328,6 +329,92 @@ class ChromeDockHandlerTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(expected_core.issubset(tool_names))
         inspect = next(tool for tool in tools if tool.name == "inspect_page")
         self.assertIn("tab_id", inspect.inputSchema["required"])
+
+    async def test_context_budget_scope_and_refresh(self):
+        handler = self._connected_handler(allow_actions=False)
+        page = MagicMock()
+        page.locator.return_value.evaluate = AsyncMock(return_value="Ready")
+        handler.page = AsyncMock(return_value=page)
+        with patch("chromedock.handler", handler):
+            for invalid in (255, 8001):
+                with self.assertRaises(ValueError):
+                    await chromedock.page_context("t", max_chars=invalid)
+            first = await chromedock.page_context("t", "main")
+            page.locator.assert_called_with("main")
+            revision = first.split()[0].split("=")[1]
+            telemetry = handler.get_telemetry("t")
+            telemetry.record_console("pageerror", "private exception")
+            telemetry.record_network_request("a", "GET", "https://example.org", "fetch")["status"] = 500
+            repeat = await chromedock.page_context("t", "main", since_revision=revision)
+            self.assertIn("Excerpt unchanged", repeat)
+            self.assertIn("console=1 requests=1", repeat)
+            self.assertNotIn("private", repeat)
+            for tab, selector in [("t", "footer"), ("other", "main")]:
+                self.assertIn("Ready", await chromedock.page_context(tab, selector, since_revision=revision))
+            page.locator.return_value.evaluate.return_value = "Updated"
+            self.assertIn("Updated", await chromedock.page_context("t", "main", since_revision=revision))
+
+    async def test_compact_telemetry_groups_after_filters_and_preserves_details(self):
+        handler = self._connected_handler(allow_actions=False)
+        handler.page = AsyncMock()
+        telemetry = handler.get_telemetry("t")
+        for i in range(4):
+            r = telemetry.record_network_request(
+                str(i), "POST", f"https://example.org/search?q={i}", "fetch",
+                headers={"Authorization": "private"}, post_data="private",
+            )
+            r["status"] = 200 if i else 404
+            telemetry.record_console("error", "same error", "private")
+        telemetry.record_console("info", "noise")
+        with patch("chromedock.handler", handler):
+            summary = await chromedock.get_network_requests("t", status_filter=200, limit=2, compact=True)
+            self.assertEqual(summary["count"], 2)
+            self.assertEqual(summary["requests"], [{
+                "method": "POST", "resource_type": "fetch", "url": "https://example.org/search",
+                "status": 200, "request_id": "3", "count": 2,
+            }])
+            full = await chromedock.get_network_requests("t")
+            self.assertEqual(full["count"], 4)
+            self.assertIn("request_headers", full["requests"][0])
+            logs = await chromedock.get_console_logs("t", level="error", compact=True)
+            self.assertEqual(logs["logs"], [{"level": "error", "text": "same error", "count": 4}])
+            for i in range(12):
+                telemetry.record_console("info", str(i) + "x" * 200)
+            logs = await chromedock.get_console_logs("t", compact=True, clear=True)
+            self.assertEqual(logs["distinct"], 14)
+            self.assertEqual(len(logs["logs"]), 10)
+            self.assertEqual(len(logs["logs"][0]["text"]), 160)
+            self.assertFalse(telemetry.console_logs)
+
+    @unittest.skipUnless(os.environ.get("CHROMEDOCK_CONTEXT_TEST") == "1", "Requires Playwright Chromium")
+    async def test_context_in_isolated_chromium(self):
+        handler = self._connected_handler(allow_actions=False)
+        async with chromedock.async_playwright() as pw:
+            browser = await pw.chromium.launch(executable_path=os.getenv("CHROMEDOCK_TEST_CHROMIUM"))
+            try:
+                page = await browser.new_page()
+                await page.set_content("""
+                    <header>Outside</header><main style="width:200px;overflow:auto">
+                    <h1>Example</h1><button disabled>Refresh</button>
+                    <input type="password" value="secret" aria-label="Password">
+                    <div hidden>secret</div><div contenteditable>secret</div>
+                    <textarea>secret</textarea><select><option>secret</option></select>
+                    <div style="width:300px">Ready</div></main>
+                """)
+                handler.page = AsyncMock(return_value=page)
+                with patch("chromedock.handler", handler):
+                    result = await chromedock.page_context("t", "main")
+                    self.assertNotIn("Outside", result)
+                    self.assertNotIn("secret", result)
+                    self.assertIn("[button disabled] Refresh", result)
+                    self.assertIn("overflow 100,0", result)
+                    self.assertIn("Ready", result)
+                    await page.locator("h1").evaluate("(el) => el.textContent = 'x'.repeat(10000)")
+                    bounded = await chromedock.page_context("t", "main", max_chars=256)
+                    self.assertLessEqual(len(bounded), 256)
+                    self.assertIn("[truncated]", bounded)
+            finally:
+                await browser.close()
 
     def test_url_redaction(self):
         self.assertEqual(public_url("https://user:secret@example.com/a?code=123#token"), "https://example.com/a")
@@ -346,7 +433,7 @@ class LiveMCPTests(unittest.IsolatedAsyncioTestCase):
             async with ClientSession(reader, writer) as client:
                 await client.initialize()
                 tools = await client.list_tools()
-                self.assertGreaterEqual(len(tools.tools), 37)
+                self.assertGreaterEqual(len(tools.tools), 38)
                 connected = await client.call_tool("connect_websocket", {"agent_id": "live-test-agent"})
                 self.assertFalse(connected.isError)
                 self.assertTrue(json.loads(connected.content[0].text)["connected"])

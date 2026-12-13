@@ -9,7 +9,7 @@
 <p>
   <a href="https://www.python.org/downloads/"><img src="https://img.shields.io/badge/Python-3.11%2B-3776AB?style=for-the-badge&logo=python&logoColor=white" alt="Python 3.11+" /></a>
   <a href="https://modelcontextprotocol.io/"><img src="https://img.shields.io/badge/MCP-Model%20Context%20Protocol-0F172A?style=for-the-badge&logo=anthropic&logoColor=38BDF8" alt="MCP" /></a>
-  <a href="https://playwright.dev/python/"><img src="https://img.shields.io/badge/Tools-37%20Playwright%20%26%20CDP-2EAD33?style=for-the-badge&logo=playwright&logoColor=white" alt="37 Playwright and CDP Tools" /></a>
+  <a href="https://playwright.dev/python/"><img src="https://img.shields.io/badge/Tools-38%20Playwright%20%26%20CDP-2EAD33?style=for-the-badge&logo=playwright&logoColor=white" alt="38 Playwright and CDP Tools" /></a>
   <img src="https://img.shields.io/badge/Transport-Persistent%20WebSocket-0EA5E9?style=for-the-badge" alt="Persistent WebSocket" />
   <img src="https://img.shields.io/badge/Runtime-Zero%20Node.js-F59E0B?style=for-the-badge" alt="Zero Node.js" />
 </p>
@@ -19,7 +19,7 @@
 <p>
   Pure-Python MCP server that locks onto your already-running, signed-in Chrome window over a
   <strong>single, deterministically enforced persistent WebSocket CDP session</strong> — giving AI agents
-  37 Playwright &amp; DevTools tools with <strong>one Chrome approval prompt, never repeated</strong>.
+  38 Playwright &amp; DevTools tools with <strong>one Chrome approval prompt, never repeated</strong>.
 </p>
 
 <p>
@@ -27,7 +27,7 @@
   <a href="#architecture">Architecture</a> •
   <a href="#quick-start">Quick Start</a> •
   <a href="#mcp-client-setup">MCP Clients</a> •
-  <a href="#complete-tool-catalog-37-tools">37 Tools</a> •
+  <a href="#complete-tool-catalog-38-tools">38 Tools</a> •
   <a href="#configuration">Configuration</a> •
   <a href="#security--privacy-guardrails">Security</a>
 </p>
@@ -67,7 +67,7 @@ flowchart LR
     subgraph Server["ChromeDock (chromedock.py — Pure Python)"]
         G["Deterministic WS Gate<br/>require_persistent_websocket()"]
         T["Agent Identity &amp; Uptime<br/>chromedock_9222.json"]
-        M["37 Playwright &amp; DevTools Tools<br/>Cached Page → targetId Map"]
+        M["38 Playwright &amp; DevTools Tools<br/>Cached Page → targetId Map"]
         G --> T --> M
     end
 
@@ -227,11 +227,28 @@ Every agent follows the same clean 3-step docking sequence:
 
 1. **Dock Once** — Call `connect_websocket(agent_id="your-agent-name")` (or `connect_browser(prefer_websocket=True, agent_id="your-agent-name")`).
 2. **Pick a Tab** — Call `list_tabs()` and `select_tab(tab_id)` to target the user's open Chrome tab and ensure telemetry listeners are attached.
-3. **Inspect & Automate** — Multiplex any of the **37 tools** below over the live WebSocket without reconnecting or calling `disconnect_browser()`.
+3. **Inspect & Automate** — Multiplex any of the **38 tools** below over the live WebSocket without reconnecting or calling `disconnect_browser()`.
+
+### Keeping browser results small
+
+Start with one region. Use its revision for the next check after an interaction.
+
+```python
+page_context(tab_id, root_selector="main", max_chars=1200)
+# Copy the revision printed on the first line.
+page_context(tab_id, root_selector="main", max_chars=1200, since_revision="0123456789abcdef")
+get_network_requests(tab_id, resource_type="fetch", compact=True)
+get_console_logs(tab_id, level="error", compact=True)
+```
+
+- `page_context` defaults to `body` and 1,600 characters (range 256–8,000). The selector must match one element. Geometry is x, y, width, height in CSS pixels. Scroll and overflow are horizontal, vertical pairs. The outline skips form values and editable text. Visible text and labels can still contain sensitive information.
+- The revision covers the tab, selector, budget and returned excerpt. Changes outside a truncated excerpt can go undetected. Narrow the selector or use `inspect_page`, `accessibility_snapshot` or a screenshot for more detail. ChromeDock stores no snapshot for repeat checks.
+- Error counts always reflect the tab's current telemetry buffers, including console exceptions, failed requests and HTTP status codes of 400 or higher. They can change independently of the excerpt.
+- `compact=True` groups the last `limit` matching entries, showing the ten most recent groups. `count` counts entries and `distinct` counts groups. Network groups use method, URL without credentials, query or fragment, resource type and status. They include the latest request ID and omit headers and bodies. Console groups use level and message. Text and URL previews are capped at 160 characters. Omit `compact` to retain the original detailed format.
 
 ---
 
-## Complete Tool Catalog (37 Tools)
+## Complete Tool Catalog (38 Tools)
 
 | Category | Count | Tools |
 | :--- | :---: | :--- |
@@ -239,7 +256,7 @@ Every agent follows the same clean 3-step docking sequence:
 | **Tab Management** | 3 | `list_tabs`, `select_tab`, `manage_tabs` |
 | **Console Stream** | 2 | `get_console_logs`, `clear_console_logs` |
 | **Network & WebSockets** | 5 | `get_network_requests`, `get_network_response_body`, `clear_network_requests`, `get_websocket_frames`, `route_network` |
-| **DOM & Accessibility** | 6 | `inspect_page`, `accessibility_snapshot`, `query_selector_all`, `modify_dom`, `get_computed_styles`, `evaluate_js` |
+| **DOM & Accessibility** | 7 | `page_context`, `inspect_page`, `accessibility_snapshot`, `query_selector_all`, `modify_dom`, `get_computed_styles`, `evaluate_js` |
 | **Playwright Interactions** | 10 | `navigate`, `click`, `fill`, `select_option`, `press_key`, `hover`, `drag_and_drop`, `wait_for_selector`, `handle_dialog`, `upload_file` |
 | **Storage, Artifacts & Raw CDP** | 7 | `screenshot`, `get_storage_state`, `set_storage_item`, `save_pdf`, `start_tracing`, `stop_tracing`, `cdp_send` |
 
@@ -265,6 +282,7 @@ Every agent follows the same clean 3-step docking sequence:
 - `route_network` *(Action)* — Intercept, mock (`fulfill`), `abort`, `continue`, or `unroute` network requests by URL pattern.
 
 #### DOM, Styles & Accessibility
+- `page_context` *(Read-Only)* — Read a bounded outline and tab error counts, optionally omitting an unchanged excerpt.
 - `inspect_page` *(Read-Only)* — Extract visible text and interactive controls (excluding input values).
 - `accessibility_snapshot` *(Read-Only)* — Capture the Playwright ARIA accessibility snapshot of the page or a root selector.
 - `query_selector_all` *(Read-Only)* — Query matching DOM elements with tags, classes, attributes, visibility, and bounding boxes.
@@ -320,6 +338,8 @@ Run the full unit test suite (works even in isolated Python environments without
 ```bash
 python -m unittest -v
 ```
+
+Set `CHROMEDOCK_CONTEXT_TEST=1` to include the isolated page outline test. It uses a synthetic page in a separate headless browser. It defaults to Playwright Chromium. Set `CHROMEDOCK_TEST_CHROMIUM` to use an existing Chromium executable.
 
 Run including the live stdio MCP + Chrome integration test (requires Chrome running on port `9222`):
 

@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "chromedock"
 version = "0.2.0"
-description = "ChromeDock — Dock into an existing Chrome instance. Pure Python MCP server over a persistent WebSocket CDP connection with 37 Playwright & DevTools tools."
+description = "ChromeDock — Dock into an existing Chrome instance. Pure Python MCP server over a persistent WebSocket CDP connection with 38 Playwright & DevTools tools."
 readme = "README.md"
 requires-python = ">=3.11"
 keywords = ["chromedock", "mcp", "model-context-protocol", "chrome", "cdp", "websocket", "playwright", "browser-automation"]
