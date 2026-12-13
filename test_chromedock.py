@@ -416,6 +416,30 @@ class ChromeDockHandlerTests(unittest.IsolatedAsyncioTestCase):
             finally:
                 await browser.close()
 
+    async def test_coverage_search_paging_and_capture_loss(self):
+        handler = self._connected_handler(allow_actions=False)
+        handler.page = AsyncMock()
+        t = handler.telemetry["t"] = chromedock.TabTelemetry("t", max_entries=3)
+        for i in range(4):
+            t.record_console("error", f"Message {i}" + "x" * 4100)
+            t.record_network_request(str(i), "GET", "https://example.org", "fetch")
+        with patch("chromedock.handler", handler):
+            empty = await chromedock.get_console_logs("t", text_filter="Message 0")
+            self.assertEqual(empty["coverage"]["evicted"], 1)
+            self.assertEqual(empty["coverage"]["capture_clipped"], 3)
+            first = await chromedock.get_console_logs("t", limit=1, text_filter="MESSAGE", compact=True)
+            self.assertEqual(first["coverage"]["next_offset"], 1)
+            older = await chromedock.get_console_logs("t", limit=1, offset=1)
+            self.assertTrue(older["logs"][0]["text"].startswith("Message 2"))
+            network = await chromedock.get_network_requests("t", limit=2)
+            self.assertEqual(network["coverage"]["next_offset"], 2)
+            self.assertEqual(network["coverage"]["evicted"], 1)
+            t.responses_by_id["3"] = MagicMock(status=200, text=AsyncMock(return_value="abcdef"))
+            body = await chromedock.get_network_response_body("t", "3", max_chars=2, offset=2)
+            self.assertEqual((body["body"], body["next_offset"]), ("cd", 4))
+            await chromedock.clear_console_logs("t")
+            self.assertFalse((await chromedock.get_console_logs("t"))["coverage"]["truncated"])
+
     def test_url_redaction(self):
         self.assertEqual(public_url("https://user:secret@example.com/a?code=123#token"), "https://example.com/a")
 

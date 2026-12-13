@@ -231,6 +231,13 @@ Every agent follows the same clean 3-step docking sequence:
 
 ### Keeping browser results small
 
+Telemetry starts when the tab is attached. Check `coverage` before treating a missing result as evidence. The console, request and WebSocket buffers each retain the latest 500 entries by default. Clearing a buffer starts a new history.
+
+- `matched` counts retained matches before paging. `next_offset` skips newer matches. Active buffers can move between calls. Use `text_filter` for case-insensitive console search, or narrow requests with `url_filter` and `status_filter`.
+- For `omitted_groups` or clipped previews, request the same slice with `compact=False`. A client can also truncate output after delivery. Keep limits small.
+- `evicted` counts overwritten entries. `capture_clipped` counts shortened fields (console messages and frames over 4,000 characters, POST data over 2,000). These cannot be recovered by enlarging a preview. Reproduce the event with the tab attached when safe.
+- For a long response body, call `get_network_response_body` with a small `max_chars` and pass the returned `next_offset` as `offset` until it is null.
+
 Start with one region. Use its revision for the next check after an interaction.
 
 ```python
