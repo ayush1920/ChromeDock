@@ -41,3 +41,11 @@ get_console_logs(tab_id, text_filter="timeout", compact=True, limit=5)
 get_console_logs(tab_id, text_filter="timeout", compact=False, limit=5)
 get_console_logs(tab_id, text_filter="timeout", limit=5, offset=next_offset)
 ```
+
+## Benchmark method
+
+The README compares tool return values in an isolated test with a mocked connection and a real headless Chromium page. Count strings directly and serialize objects with Python's `json.dumps(result, separators=(',', ':'))`. Compute the reduction as `100 * (1 - compact / detailed)`.
+
+- Render 200 consecutive buttons labelled Action 0 through Action 199. Compare default `inspect_page` (up to 100 controls) with default `page_context` on the body. Pass the returned revision to the next call without changing the page. The 90-character reply is 94.2% smaller than the first outline.
+- Record 100 console errors saying `Request timed out` and 100 successful GET fetches to `https://example.org/search?q=N` with request IDs and N from 0 through 99. Compare each default telemetry call with `compact=True`. Each sample collapses into one group, a favorable case for compression.
+- These figures exclude client formatting and protocol overhead. They measure output size only. The session reuse example assumes an existing authenticated tab and counts additional tabs and login prompts during attachment.

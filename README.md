@@ -5,13 +5,26 @@
 [![38 browser tools](https://img.shields.io/badge/Browser_tools-38-087f78?style=flat-square)](docs/tools.md)
 [![Compact results](https://img.shields.io/badge/Tool_results-compact-087f78?style=flat-square)](docs/compression.md)
 
-**ChromeDock lets an AI agent debug the Chrome tab you already have open.** It connects to a debugging-enabled browser over one persistent DevTools WebSocket, keeping your login, open tabs and page state intact.
+**ChromeDock lets an AI agent debug the Chrome tab you already have open.**
+
+**1 connection, 0 new tabs, 0 repeat logins** when the target tab is already signed in and its session is valid. Connect once, list tabs and select the live tab. The agent can inspect your current filters, scroll position and open dialog without reloading the page or replaying your steps.
+
+Chrome must have remote debugging enabled. Sign in once in the dedicated profile. Expired sessions still require authentication, and console and network capture starts at attachment.
 
 [Quick start](#quick-start) | [Client setup](docs/setup.md) | [Tool catalog](docs/tools.md) | [Architecture and tests](docs/development.md)
 
 ## Tool result compression
 
 Keep browser output small by asking for the part that matters. ChromeDock does the filtering locally, before results enter the model's context.
+
+| Synthetic workload | Detailed | Compact | Fewer characters |
+| --- | ---: | ---: | ---: |
+| Page with 200 buttons | 10,584 | 1,561 | 85.3% |
+| Same page, unchanged revision | 10,584 | 90 | 99.1% |
+| 100 identical console errors | 9,052 | 173 | 98.1% |
+| 100 requests to one endpoint | 24,046 | 239 | 99.0% |
+
+Measured in **result characters** before MCP framing. Summaries omit detail. Savings vary with repetition and model tokenization. [Benchmark method](docs/compression.md#benchmark-method)
 
 | When you need to | Use | What comes back |
 | --- | --- | --- |
